@@ -1,0 +1,517 @@
+@startuml EmployeeManagementSystem
+!theme plain
+skinparam backgroundColor #FFFFFF
+
+' ========================================
+' 1. CLASS DIAGRAM - CẤU TRÚC LỚP
+' ========================================
+@startuml ClassDiagram
+package "Model Layer" {
+    class Employee {
+        -int maNV
+        -String hoTen
+        -String birthDay
+        -String gender
+        -String homeTown
+        -String phoneNum
+        -String email
+        -String contactAddress
+        -String hireDate
+        -double salary
+        -String department
+        -String position
+        -String imagePath
+        +getEmployeeID(): int
+        +getEmployeeName(): String
+        +getDateOfBirth(): String
+        +getGender(): String
+        +getHometown(): String
+        +getPhoneNumber(): String
+        +getEmail(): String
+        +getAddress(): String
+        +getHireDate(): String
+        +getSalary(): double
+        +getDepartment(): String
+        +getPosition(): String
+        +getImagePath(): String
+    }
+
+    class Account {
+        -String username
+        -String password
+        -int accType
+        -String role
+        +getUsername(): String
+        +getPassword(): String
+        +getAccType(): int
+        +getRole(): String
+    }
+
+    class Department {
+        -int idPhongBan
+        -String tenPhongBan
+        -String diaChi
+        -String sdtPhong
+        -String ghiChu
+    }
+
+    class Position {
+        -int idChucVu
+        -String tenChucVu
+        -String ghiChu
+    }
+
+    class Attendance {
+        -int id
+        -String in_time
+        -String in_status
+        -String out_time
+        -String out_status
+        -String notes
+        -String lack_of
+    }
+
+    class ESalary {
+        -int id
+        -String name
+        -List<DayStatus> workDays
+    }
+
+    class DayStatus {
+        -LocalDate date
+        -String status
+    }
+
+    class Shift {
+        -String shiftID
+        -String timeStart
+        -String timeEnd
+    }
+}
+
+package "Controller Layer" {
+    class DataConnection {
+        +{static} writeObjectToFile(String, Object): void
+        +{static} readObjectFromFile(String): Object
+    }
+
+    class DataInit {
+        +{static} main(String[]): void
+    }
+}
+
+package "View Layer" {
+    class Login {
+        -JTextField txtUser
+        -JPasswordField txtPassword
+        -JButton btnLogin
+        +login(): void
+    }
+
+    class SignUp {
+        -JTextField txtUsername
+        -JPasswordField txtPassword
+        -JComboBox<String> cbxAccType
+        -JButton btnSignUp
+    }
+
+    class Admin {
+        -List<Employee> employeesList
+        -List<Department> departmentList
+        -List<Position> positionList
+        -List<Account> accountList
+        +initEmployeeList(): void
+        +addEmployee(): void
+        +editEmployee(): void
+        +deleteEmployee(): void
+        +saveDataToFile(): void
+    }
+
+    class Employees {
+        -Employee currentEmployee
+        -List<Attendance> attendanceList
+        +viewProfile(): void
+        +viewSchedule(): void
+        +viewSalary(): void
+    }
+}
+
+' Relationships
+Account ||--o{ Employee : "has"
+Department ||--o{ Employee : "belongs to"
+Position ||--o{ Employee : "has"
+Employee ||--o{ Attendance : "has"
+Employee ||--o{ ESalary : "has"
+ESalary ||--o{ DayStatus : "contains"
+Employee ||--o{ Shift : "works in"
+
+Login --> Admin : "opens"
+Login --> Employees : "opens"
+Login --> SignUp : "navigates to"
+Admin --> DataConnection : "uses"
+@enduml
+
+' ========================================
+' 2. SEQUENCE DIAGRAM - LUỒNG ĐĂNG NHẬP
+' ========================================
+@startuml LoginSequence
+actor User
+participant "Login Form" as Login
+participant "DataConnection" as DC
+participant "Account.txt" as File
+participant "Admin Interface" as Admin
+participant "Employee Interface" as Emp
+
+User -> Login: Enter username/password
+Login -> Login: Validate input
+Login -> DC: readObjectFromFile("data/account.txt")
+DC -> File: Read file
+File --> DC: Return account data
+DC --> Login: Return account list
+Login -> Login: Check credentials
+alt Valid Admin Account (accType=0)
+    Login -> Admin: Create and show Admin interface
+    Admin -> Admin: Load all data
+    Admin -> Admin: Display dashboard
+else Valid Employee Account (accType=1)
+    Login -> Emp: Create and show Employee interface
+    Emp -> Emp: Load employee data
+    Emp -> Emp: Display employee dashboard
+else Invalid Credentials
+    Login -> Login: Show error message
+end
+@enduml
+
+' ========================================
+' 3. ACTIVITY DIAGRAM - LUỒNG CHÍNH
+' ========================================
+@startuml MainFlowActivity
+start
+:Start Application;
+:Show Login Form;
+:User enters credentials;
+:Validate credentials;
+if (Valid credentials?) then (yes)
+    if (Account type?) then (Admin)
+        :Open Admin Interface;
+        :Load all data;
+        :Show Admin Dashboard;
+        while (Admin session active?) is (yes)
+            :Display Admin Tabs;
+            if (Selected tab?) then (Employee)
+                :Show Employee Management;
+                :CRUD Operations;
+            elseif (Department) then
+                :Show Department Management;
+                :CRUD Operations;
+            elseif (Position) then
+                :Show Position Management;
+                :CRUD Operations;
+            elseif (Account) then
+                :Show Account Management;
+                :CRUD Operations;
+            end
+            :Save changes to files;
+        end (no)
+        :Close Admin Interface;
+    else (Employee)
+        :Open Employee Interface;
+        :Load employee data;
+        :Show Employee Dashboard;
+        while (Employee session active?) is (yes)
+            :Display Employee Options;
+            if (Selected option?) then (Profile)
+                :Show Personal Info;
+            elseif (Schedule) then
+                :Show Work Schedule;
+            elseif (Salary) then
+                :Show Salary Info;
+            elseif (Attendance) then
+                :Show Attendance Records;
+            end
+        end (no)
+        :Close Employee Interface;
+    end
+    :Logout;
+else (no)
+    :Show error message;
+    :Return to login;
+end
+if (User wants to sign up?) then (yes)
+    :Show SignUp Form;
+    :User fills registration;
+    :Validate registration data;
+    if (Valid data?) then (yes)
+        :Create new account;
+        :Save to account.txt;
+        :Show success message;
+    else (no)
+        :Show validation errors;
+    end
+    :Return to login;
+end
+stop
+@enduml
+
+' ========================================
+' 4. COMPONENT DIAGRAM - KIẾN TRÚC HỆ THỐNG
+' ========================================
+@startuml ComponentDiagram
+package "Presentation Layer" {
+    [Login Form] as LF
+    [SignUp Form] as SF
+    [Admin Dashboard] as AD
+    [Employee Dashboard] as ED
+}
+
+package "Business Logic Layer" {
+    [Authentication Controller] as AC
+    [Employee Controller] as EC
+    [Department Controller] as DC
+    [Position Controller] as PC
+    [Account Controller] as ACC
+}
+
+package "Data Access Layer" {
+    [File Reader] as FR
+    [File Writer] as FW
+    [Data Validator] as DV
+}
+
+package "Data Storage" {
+    [Account.txt] as AT
+    [Employee.txt] as ET
+    [Department.txt] as DT
+    [Position.txt] as PT
+    [TimeKeeping.txt] as TK
+    [Image Storage] as IS
+}
+
+' Component relationships
+LF --> AC : "uses"
+SF --> AC : "uses"
+AD --> EC : "uses"
+AD --> DC : "uses"
+AD --> PC : "uses"
+AD --> ACC : "uses"
+ED --> EC : "uses"
+
+AC --> FR : "reads from"
+AC --> FW : "writes to"
+EC --> FR : "reads from"
+EC --> FW : "writes to"
+DC --> FR : "reads from"
+DC --> FW : "writes to"
+PC --> FR : "reads from"
+PC --> FW : "writes to"
+ACC --> FR : "reads from"
+ACC --> FW : "writes to"
+
+FR --> AT : "accesses"
+FR --> ET : "accesses"
+FR --> DT : "accesses"
+FR --> PT : "accesses"
+FR --> TK : "accesses"
+FW --> AT : "updates"
+FW --> ET : "updates"
+FW --> DT : "updates"
+FW --> PT : "updates"
+FW --> TK : "updates"
+@enduml
+
+' ========================================
+' 5. USE CASE DIAGRAM - CHỨC NĂNG HỆ THỐNG
+' ========================================
+@startuml UseCaseDiagram
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Admin User" as Admin
+actor "Employee User" as Employee
+actor "System" as System
+
+rectangle "Employee Management System" {
+    usecase "Login" as UC1
+    usecase "Sign Up" as UC2
+    usecase "Manage Employees" as UC3
+    usecase "Manage Departments" as UC4
+    usecase "Manage Positions" as UC5
+    usecase "Manage Accounts" as UC6
+    usecase "View Profile" as UC7
+    usecase "View Schedule" as UC8
+    usecase "View Salary" as UC9
+    usecase "View Attendance" as UC10
+    usecase "Logout" as UC11
+    usecase "Data Validation" as UC12
+    usecase "File Operations" as UC13
+}
+
+' Admin use cases
+Admin --> UC1
+Admin --> UC2
+Admin --> UC3
+Admin --> UC4
+Admin --> UC5
+Admin --> UC6
+Admin --> UC11
+
+' Employee use cases
+Employee --> UC1
+Employee --> UC2
+Employee --> UC7
+Employee --> UC8
+Employee --> UC9
+Employee --> UC10
+Employee --> UC11
+
+' System use cases
+System --> UC12
+System --> UC13
+
+' Include relationships
+UC3 ..> UC12 : <<include>>
+UC4 ..> UC12 : <<include>>
+UC5 ..> UC12 : <<include>>
+UC6 ..> UC12 : <<include>>
+UC3 ..> UC13 : <<include>>
+UC4 ..> UC13 : <<include>>
+UC5 ..> UC13 : <<include>>
+UC6 ..> UC13 : <<include>>
+@enduml
+
+' ========================================
+' 6. ENTITY RELATIONSHIP DIAGRAM - QUAN HỆ DỮ LIỆU
+' ========================================
+@startuml ERDiagram
+!define table(x) class x << (T,#FFAAAA) >>
+!define primary_key(x) <u>x</u>
+!define foreign_key(x) <i>x</i>
+
+table(Account) {
+    primary_key(username) : String
+    password : String
+    accType : int
+    role : String
+}
+
+table(Employee) {
+    primary_key(maNV) : int
+    hoTen : String
+    birthDay : String
+    gender : String
+    homeTown : String
+    phoneNum : String
+    email : String
+    contactAddress : String
+    hireDate : String
+    salary : double
+    foreign_key(department) : String
+    foreign_key(position) : String
+    imagePath : String
+}
+
+table(Department) {
+    primary_key(idPhongBan) : int
+    tenPhongBan : String
+    diaChi : String
+    sdtPhong : String
+    ghiChu : String
+}
+
+table(Position) {
+    primary_key(idChucVu) : int
+    tenChucVu : String
+    ghiChu : String
+}
+
+table(Attendance) {
+    primary_key(id) : int
+    foreign_key(employeeId) : int
+    in_time : String
+    in_status : String
+    out_time : String
+    out_status : String
+    notes : String
+    lack_of : String
+}
+
+table(ESalary) {
+    primary_key(id) : int
+    foreign_key(employeeId) : int
+    name : String
+}
+
+table(DayStatus) {
+    primary_key(id) : int
+    foreign_key(salaryId) : int
+    date : LocalDate
+    status : String
+}
+
+' Relationships
+Account ||--o{ Employee : "has"
+Department ||--o{ Employee : "belongs to"
+Position ||--o{ Employee : "has"
+Employee ||--o{ Attendance : "records"
+Employee ||--o{ ESalary : "has"
+ESalary ||--o{ DayStatus : "contains"
+@enduml
+
+' ========================================
+' 7. PACKAGE DIAGRAM - CẤU TRÚC GÓI
+' ========================================
+@startuml PackageDiagram
+package "Group4-EmployeeManagementSystem" {
+    package "src" {
+        package "Model" {
+            [Employee.java]
+            [Account.java]
+            [Department.java]
+            [Position.java]
+            [Attendance.java]
+            [ESalary.java]
+            [DayStatus.java]
+            [Shift.java]
+        }
+        
+        package "View" {
+            [Login.java]
+            [SignUp.java]
+            [Admin.java]
+            [Employees.java]
+        }
+        
+        package "Controller" {
+            [DataConnection.java]
+            [DataInit.java]
+        }
+        
+        package "JCalendar" {
+            [CalendarPanel.java]
+            [Cell.java]
+        }
+    }
+    
+    package "data" {
+        [account.txt]
+        [employee.txt]
+        [department.txt]
+        [position.txt]
+        [timeKeeping.txt]
+    }
+    
+    package "ImgEmployee" {
+        [*.jpg]
+        [*.png]
+    }
+    
+    [build.xml]
+    [README.md]
+}
+
+' Dependencies
+package "src" --> package "data"
+package "src" --> package "ImgEmployee"
+@enduml
+
+@enduml EmployeeManagementSystem
